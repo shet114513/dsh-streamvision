@@ -11,7 +11,7 @@ import { scanText, ingestText } from './lib/text.js'
 import { strengthOf, whereText, writeSample } from './lib/pipeline.js'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
-const DATA = path.join(HERE, 'data')
+const DATA = process.env.SV_DATA_DIR ? path.resolve(process.env.SV_DATA_DIR) : path.join(HERE, 'data')
 const FRAMES = path.join(DATA, 'frames')
 const EVENTS = path.join(DATA, 'events.jsonl')
 const SEQ_FILE = path.join(DATA, 'events.seq')
