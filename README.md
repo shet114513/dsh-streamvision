@@ -15,6 +15,32 @@ channel (band-split OCR, no subtitle-band selection).
 Small and dependency-light: Win32 GDI through [koffi](https://www.npmjs.com/package/koffi), a hand-written
 PNG encoder, and the OCR engine shipped with Windows. No Python, no model weights, no network.
 
+## What's new in 0.2.9
+
+- **`sv_frame` was silently shooting at 1/4 size (blocking, #3)** — `capture()` only honoured
+  `maxHeight` when it was *smaller* than the frame; otherwise it fell into a `w / 4` fallback, so
+  `maxHeight: 1440` on a 2560×1440 screen returned **640×360** (and a 1554×1205 window returned
+  389×302). Sizing now is: `outW` → `outH`/`maxHeight` → native, always clamped to the source, never
+  upscaled. Small regions are no longer downscaled to a quarter either. `sv_frame` returns the real
+  `size`, and it now matches `sv_watch` for the same screen.
+- **`sv_text` never admitted a line on a live screen (blocking, #3)** — stability used to be judged on
+  the *whole band concatenation*: one changed character anywhere (blinking caret, clock, one scrolling
+  log line, a streaming reply) replaced the pending entry and reset the 1.2 s timer, so `written` stayed
+  at 0 forever. Admission is now **per line**: each line is matched against the previous scan
+  independently, so one moving line no longer blocks the rest of its band. Lines that disappear are
+  kept for a short TTL (so a missed OCR beat doesn't restart the clock), the same line recognised in two
+  overlapping bands is written once, and duplicates only bump `lastSeen`/`hits` as before.
+- **`sv_text({action:'scan', force:true})`** — skip the stability gate and flush every recognised line
+  immediately: one-shot snapshots and "is the text path alive at all" debugging. `scan` now also
+  reports `size`, per-band `lines`, `scannedChars`/`scannedLines` and `forced`, so a zero result is
+  distinguishable from a zero scan.
+- **Fresh install could not write at all** — `scanText`/`scanFull` wrote their temp PNG before the data
+  directory was ever created, so a fresh install (no `data/`) failed with `ENOENT` on the very first
+  scan. The directory is now created before any write.
+- **`SV_DATA_DIR`** — all data (`samples/`, `vectors/`, `text.jsonl`, `events.jsonl`, `ocr.json`,
+  `frames/`) can live outside the package, e.g. in a host state directory, so upgrades and reinstalls
+  don't wipe it. Default unchanged (`<package>/data`).
+
 ## What's new in 0.2.8
 
 - **Non-ASCII install paths fixed (blocking)** — `lib/pipeline.js` computed `ROOT` from
@@ -67,7 +93,7 @@ independent, so captioning never blocks the motion channel.
 | `sv_scenes` | sample for N seconds, cut activity into scenes or `peaks`, update working memory |
 | `sv_memory` | read / append / clear the working-memory layers |
 | `sv_events` | read the motion event queue; `wait` long-polls and returns the moment a new event lands |
-| `sv_text` | text stream: `scan` runs one band-split OCR pass; a line enters only after being seen twice; `read` long-polls |
+| `sv_text` | text stream: `scan` runs one band-split OCR pass (`force:true` skips the 2-scan gate); a line enters only after being seen twice; `read` long-polls |
 | `sv_arm` | arm an in-process watcher that appends events to `data/events.jsonl` |
 | `sv_blocks` | read the newest SVG conversion (or sample one more with `mode:"live"`) |
 | `sv_info` | screen size, armed state, frame-file accounting |
